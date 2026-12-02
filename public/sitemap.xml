@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <!-- Primary Homepage (Highest Priority) -->
+  <url>
+    <loc>https://jobsmart.lk/</loc>
+    <xhtml:link rel="alternate" hreflang="en-LK" href="https://jobsmart.lk/" />
+    <xhtml:link rel="alternate" hreflang="si-LK" href="https://jobsmart.lk/" />
+    <xhtml:link rel="alternate" hreflang="ta-LK" href="https://jobsmart.lk/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jobsmart.lk/" />
+    <changefreq>hourly</changefreq>
+    <priority>1.0</priority>
+  </url>
+
+  <!-- Core Public Directory Pages -->
+  <url>
+    <loc>https://jobsmart.lk/jobs</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://jobsmart.lk/categories</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://jobsmart.lk/locations</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+
+  <!-- Dedicated Search-Intent SEO Landing Pages -->
+  <url>
+    <loc>https://jobsmart.lk/government-jobs</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://jobsmart.lk/work-from-home-jobs</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://jobsmart.lk/part-time-student-jobs</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://jobsmart.lk/school-leaver-internships</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://jobsmart.lk/walk-in-interviews</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.88</priority>
+  </url>
+
+  <!-- High-Volume Sri Lankan District & City Pages -->
+  <url><loc>https://jobsmart.lk/locations/colombo</loc><changefreq>daily</changefreq><priority>0.90</priority></url>
+  <url><loc>https://jobsmart.lk/locations/kandy</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/locations/gampaha</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/locations/kurunegala</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/locations/galle</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/locations/jaffna</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/locations/negombo</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/locations/kalutara</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/matale</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/nuwara-eliya</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/matara</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/hambantota</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/kilinochchi</loc><changefreq>daily</changefreq><priority>0.78</priority></url>
+  <url><loc>https://jobsmart.lk/locations/mannar</loc><changefreq>daily</changefreq><priority>0.78</priority></url>
+  <url><loc>https://jobsmart.lk/locations/vavuniya</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/mullaitivu</loc><changefreq>daily</changefreq><priority>0.78</priority></url>
+  <url><loc>https://jobsmart.lk/locations/batticaloa</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/ampara</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/trincomalee</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/puttalam</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/anuradhapura</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/polonnaruwa</loc><changefreq>daily</changefreq><priority>0.80</priority></url>
+  <url><loc>https://jobsmart.lk/locations/badulla</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/monaragala</loc><changefreq>daily</changefreq><priority>0.78</priority></url>
+  <url><loc>https://jobsmart.lk/locations/ratnapura</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/locations/kegalle</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+
+  <!-- Industry & Profession Category Pages -->
+  <url><loc>https://jobsmart.lk/categories/it-software</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/information-technology</loc><changefreq>daily</changefreq><priority>0.86</priority></url>
+  <url><loc>https://jobsmart.lk/categories/banking-insurance</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/banking-finance</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/accounting-finance</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/accounting-auditing</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/government-public-sector</loc><changefreq>daily</changefreq><priority>0.90</priority></url>
+  <url><loc>https://jobsmart.lk/categories/education</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/healthcare</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/healthcare-medical</loc><changefreq>daily</changefreq><priority>0.86</priority></url>
+  <url><loc>https://jobsmart.lk/categories/hospitality-tourism</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/engineering</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/engineering-technical</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/sales-marketing</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/categories/human-resources</loc><changefreq>daily</changefreq><priority>0.86</priority></url>
+  <url><loc>https://jobsmart.lk/categories/hr-administration</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/administration</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/customer-service</loc><changefreq>daily</changefreq><priority>0.86</priority></url>
+  <url><loc>https://jobsmart.lk/categories/customer-support</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/retail-supermarket</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/logistics-transportation</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/supply-chain-logistics</loc><changefreq>daily</changefreq><priority>0.84</priority></url>
+  <url><loc>https://jobsmart.lk/categories/construction</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/manufacturing</loc><changefreq>daily</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/categories/data-analytics</loc><changefreq>daily</changefreq><priority>0.84</priority></url>
+  <url><loc>https://jobsmart.lk/categories/business-development</loc><changefreq>daily</changefreq><priority>0.84</priority></url>
+  <url><loc>https://jobsmart.lk/categories/housekeeping</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/categories/labour-general-workers</loc><changefreq>daily</changefreq><priority>0.82</priority></url>
+
+  <!-- Career Resources, Blog & Executive Leadership Pages -->
+  <url><loc>https://jobsmart.lk/interview-prep</loc><changefreq>weekly</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/blog</loc><changefreq>daily</changefreq><priority>0.88</priority></url>
+  <url><loc>https://jobsmart.lk/advertise</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/post-job</loc><changefreq>weekly</changefreq><priority>0.82</priority></url>
+  <url><loc>https://jobsmart.lk/about</loc><changefreq>monthly</changefreq><priority>0.75</priority></url>
+  <url><loc>https://jobsmart.lk/contact</loc><changefreq>monthly</changefreq><priority>0.75</priority></url>
+  <url><loc>https://jobsmart.lk/ceo</loc><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/founder</loc><changefreq>monthly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jobsmart.lk/md</loc><changefreq>monthly</changefreq><priority>0.85</priority></url>
+</urlset>
