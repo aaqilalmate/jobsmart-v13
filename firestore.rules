@@ -1,0 +1,652 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Everything not listed below is denied.
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function changed() { return incoming().diff(existing()).affectedKeys(); }
+
+    // ---- Who is asking (role comes from admins/{uid}) ----
+    function isSignedIn() { return request.auth != null; }
+    function myPath() { return /databases/$(database)/documents/admins/$(request.auth.uid); }
+    function me() { return get(myPath()).data; }
+    function isActiveUser() {
+      return isSignedIn() && exists(myPath()) && me().is_active == true &&
+        me().get('account_status', 'active') == 'active';
+    }
+    function isSuper() { return isActiveUser() && me().role == 'super_admin'; }
+    function isAdmin() {
+      return isActiveUser() &&
+        (me().role in ['super_admin', 'admin'] ||
+         (me().get('portal_access', '') == 'admin' && !(me().role in ['referrer', 'call_agent'])));
+    }
+    function isReferrer() { return isActiveUser() && me().role == 'referrer'; }
+    function isAgent() { return isActiveUser() && me().role == 'call_agent'; }
+    function myPermissions() {
+      return me().get('permissions', []).size() > 0
+        ? me().permissions
+        : (me().role == 'admin'
+            ? ['dashboard', 'jobs', 'blog', 'call_centre', 'finance_withdrawals', 'referrers', 'requests', 'messages', 'community', 'activity']
+            : []);
+    }
+    function can(list) {
+      return isAdmin() && (me().role == 'super_admin' || myPermissions().hasAny(list));
+    }
+
+    // A counter may only stay the same or go up by one
+    function counterOk(field) {
+      return incoming().get(field, 0) is number && existing().get(field, 0) is number &&
+        incoming().get(field, 0) - existing().get(field, 0) >= 0 &&
+        incoming().get(field, 0) - existing().get(field, 0) <= 1;
+    }
+    function noStoredCredentials(data) {
+      return !data.keys().hasAny(['password', 'password_plain', 'totp_secret', 'totp_enabled']);
+    }
+
+    // ---- Field validation ----
+    function isValidJobCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'icon', 'display_order']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'icon', 'display_order', 'job_count']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 &&
+        data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 64 &&
+        data.display_order is number;
+    }
+
+    function isValidLocation(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'province', 'display_order']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'province', 'display_order', 'job_count']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 &&
+        data.province is string && data.province.size() >= 1 && data.province.size() <= 120 &&
+        data.display_order is number;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll(['id', 'title', 'slug', 'company_name', 'category_id', 'location_id', 'employment_type', 'workplace_type', 'description', 'status', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 250 &&
+        data.company_name is string && data.company_name.size() >= 1 && data.company_name.size() <= 200 &&
+        data.category_id is string && data.category_id.size() >= 1 && data.category_id.size() <= 128 &&
+        data.location_id is string && data.location_id.size() >= 1 && data.location_id.size() <= 128 &&
+        data.employment_type is string && data.employment_type in ['Full-Time', 'Part-Time', 'Contract', 'Internship', 'Temporary'] &&
+        data.workplace_type is string && data.workplace_type in ['On-site', 'Remote', 'Hybrid'] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 10000 &&
+        data.status is string && data.status in ['draft', 'pending', 'pending_approval', 'published', 'rejected', 'expired', 'archived', 'cancelled'] &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() <= 64;
+    }
+
+    function isValidAdRequest(data) {
+      return data.keys().hasAll(['id', 'reference_no', 'employer_name', 'contact_person', 'email', 'phone', 'job_title', 'location', 'job_description', 'status', 'payment_status', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.reference_no is string && data.reference_no.size() >= 1 && data.reference_no.size() <= 64 &&
+        data.employer_name is string && data.employer_name.size() >= 1 && data.employer_name.size() <= 200 &&
+        data.contact_person is string && data.contact_person.size() >= 1 && data.contact_person.size() <= 200 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 64 &&
+        data.job_title is string && data.job_title.size() >= 1 && data.job_title.size() <= 200 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 120 &&
+        data.job_description is string && data.job_description.size() <= 10000 &&
+        data.status is string && data.status in ['pending_review', 'awaiting_payment', 'approved', 'in_progress', 'ready_to_publish', 'completed', 'rejected', 'cancelled'] &&
+        data.payment_status is string && data.payment_status in ['unpaid', 'pending_verification', 'paid', 'refunded', 'waived'] &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() <= 64;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['id', 'full_name', 'email', 'subject', 'message', 'status', 'created_at']) &&
+        data.keys().hasOnly(['id', 'full_name', 'email', 'phone', 'subject', 'message', 'status', 'created_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.full_name is string && data.full_name.size() >= 1 && data.full_name.size() <= 200 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 5000 &&
+        data.status is string && data.status in ['unread', 'read', 'replied', 'archived'] &&
+        data.created_at is string && data.created_at.size() <= 64;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['id', 'username', 'email', 'full_name', 'role', 'is_active']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.full_name is string && data.full_name.size() >= 1 && data.full_name.size() <= 200 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+        data.is_active is bool;
+    }
+
+    function isValidCustomRole(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'portal', 'is_system']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        data.portal is string && data.portal in ['admin', 'referrer', 'staff001'] &&
+        data.is_system is bool;
+    }
+
+    function isValidCommunitySettings(data) {
+      return data.keys().hasAll(['id', 'enabled', 'animate_enabled', 'headline', 'description', 'total_count', 'cta_text', 'cta_url']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.enabled is bool &&
+        data.animate_enabled is bool &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 250 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.total_count is number && data.total_count >= 0 &&
+        data.cta_text is string && data.cta_text.size() >= 1 && data.cta_text.size() <= 120 &&
+        data.cta_url is string && data.cta_url.size() >= 1 && data.cta_url.size() <= 500;
+    }
+
+    function isValidReferrerPayout(data) {
+      return data.keys().hasAll(['id', 'referrer_id', 'referrer_name', 'referrer_email', 'amount_lkr', 'jobs_count', 'bank_name', 'branch_name', 'account_holder', 'account_number', 'status', 'requested_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.referrer_id is string && data.referrer_id.size() >= 1 && data.referrer_id.size() <= 128 &&
+        data.referrer_name is string && data.referrer_name.size() >= 1 && data.referrer_name.size() <= 200 &&
+        data.referrer_email is string && data.referrer_email.size() >= 3 && data.referrer_email.size() <= 254 &&
+        data.amount_lkr is number && data.amount_lkr >= 100 &&
+        data.jobs_count is number && data.jobs_count >= 0 &&
+        data.bank_name is string && data.bank_name.size() >= 1 && data.bank_name.size() <= 120 &&
+        data.branch_name is string && data.branch_name.size() >= 1 && data.branch_name.size() <= 120 &&
+        data.account_holder is string && data.account_holder.size() >= 1 && data.account_holder.size() <= 200 &&
+        data.account_number is string && data.account_number.size() >= 1 && data.account_number.size() <= 64 &&
+        data.status is string && data.status in ['pending', 'under_review', 'approved', 'processing', 'paid', 'rejected', 'Pending', 'Under Review', 'Approved', 'Processing', 'Paid', 'Rejected'] &&
+        data.requested_at is string && data.requested_at.size() <= 64;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'username', 'action', 'entity_type', 'created_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 120 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 250 &&
+        data.entity_type is string && data.entity_type.size() >= 1 && data.entity_type.size() <= 64 &&
+        data.created_at is string && data.created_at.size() <= 64;
+    }
+
+    function isValidSiteSettings(data) {
+      return (data.keys().hasAll(['employer_popup_enabled']) && data.employer_popup_enabled is bool) ||
+        (data.keys().hasAll(['id', 'terminals', 'updated_at']) && data.id is string && data.terminals is list) ||
+        (data.keys().hasAll(['id', 'required_conversions', 'required_service_days', 'min_withdrawal_lkr']) &&
+         data.required_conversions is number && data.required_service_days is number && data.min_withdrawal_lkr is number) ||
+        (data.keys().hasAll(['id', 'earnings_enabled', 'commission_rate_lkr', 'qualifying_event', 'updated_at']) &&
+         data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+         data.earnings_enabled is bool &&
+         data.commission_rate_lkr is number && data.commission_rate_lkr >= 0 &&
+         data.qualifying_event is string && data.qualifying_event in ['job_approved', 'paid_package_only'] &&
+         data.updated_at is string && data.updated_at.size() <= 64);
+    }
+
+    function isValidReferralLink(data) {
+      return data.keys().hasAll(['id', 'code', 'referrer_id', 'referrer_name', 'referrer_email', 'campaign_name', 'is_active', 'total_clicks', 'unique_clicks', 'submissions_count', 'approved_count', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.code is string && data.code.size() >= 3 && data.code.size() <= 64 &&
+        data.referrer_id is string && data.referrer_id.size() >= 1 && data.referrer_id.size() <= 128 &&
+        data.referrer_name is string && data.referrer_name.size() >= 1 && data.referrer_name.size() <= 200 &&
+        data.referrer_email is string && data.referrer_email.size() >= 3 && data.referrer_email.size() <= 254 &&
+        data.campaign_name is string && data.campaign_name.size() >= 1 && data.campaign_name.size() <= 160 &&
+        data.is_active is bool &&
+        data.total_clicks is number && data.total_clicks >= 0 &&
+        data.unique_clicks is number && data.unique_clicks >= 0 &&
+        data.submissions_count is number && data.submissions_count >= 0 &&
+        data.approved_count is number && data.approved_count >= 0 &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() <= 64;
+    }
+
+    function isValidReferralClick(data) {
+      return data.keys().hasAll(['id', 'referral_link_id', 'referral_code', 'referrer_id', 'visitor_hash', 'is_unique', 'date_key', 'created_at']) &&
+        data.keys().hasOnly(['id', 'referral_link_id', 'referral_code', 'referrer_id', 'visitor_hash', 'is_unique', 'date_key', 'created_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.referral_link_id is string && data.referral_link_id.size() >= 1 && data.referral_link_id.size() <= 128 &&
+        data.referral_code is string && data.referral_code.size() >= 3 && data.referral_code.size() <= 64 &&
+        data.referrer_id is string && data.referrer_id.size() >= 1 && data.referrer_id.size() <= 128 &&
+        data.visitor_hash is string && data.visitor_hash.size() >= 4 && data.visitor_hash.size() <= 128 &&
+        data.is_unique is bool &&
+        data.date_key is string && data.date_key.size() >= 8 && data.date_key.size() <= 16 &&
+        data.created_at is string && data.created_at.size() <= 64;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['id', 'event_type', 'visitor_hash', 'is_unique_daily', 'is_unique_entity', 'date_key', 'week_key', 'month_key', 'source_channel', 'created_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.event_type is string && data.event_type in ['visit', 'search', 'job_view', 'job_apply_click', 'qr_scan'] &&
+        data.visitor_hash is string && data.visitor_hash.size() >= 4 && data.visitor_hash.size() <= 128 &&
+        data.is_unique_daily is bool &&
+        data.is_unique_entity is bool &&
+        data.date_key is string && data.date_key.size() >= 8 && data.date_key.size() <= 16 &&
+        data.week_key is string && data.week_key.size() >= 6 && data.week_key.size() <= 16 &&
+        data.month_key is string && data.month_key.size() >= 6 && data.month_key.size() <= 16 &&
+        data.source_channel is string && data.source_channel.size() >= 1 && data.source_channel.size() <= 64 &&
+        data.created_at is string && data.created_at.size() <= 64;
+    }
+
+    function isValidQrCampaign(data) {
+      return data.keys().hasAll(['id', 'code', 'title', 'target_type', 'target_path', 'total_scans', 'unique_scans', 'is_active', 'created_by', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.target_type is string && data.target_type in ['homepage', 'job', 'custom'] &&
+        data.target_path is string && data.target_path.size() >= 1 && data.target_path.size() <= 500 &&
+        data.total_scans is number && data.total_scans >= 0 &&
+        data.unique_scans is number && data.unique_scans >= 0 &&
+        data.is_active is bool &&
+        data.created_by is string && data.created_by.size() >= 1 && data.created_by.size() <= 120 &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() <= 64;
+    }
+
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['id', 'title', 'slug', 'excerpt', 'content', 'category', 'author_name', 'read_time_minutes', 'status', 'views_count', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 220 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 250 &&
+        data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 600 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 120 &&
+        data.author_name is string && data.author_name.size() >= 1 && data.author_name.size() <= 160 &&
+        data.read_time_minutes is number && data.read_time_minutes >= 1 &&
+        data.status is string && data.status in ['draft', 'published'] &&
+        data.views_count is number && data.views_count >= 0 &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() <= 64;
+    }
+
+    function isValidLegalDocument(data) {
+      return data.keys().hasAll(['id', 'document_name', 'file_name', 'mime_type', 'file_size', 'file_url', 'uploaded_by_id', 'uploaded_by_name', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'document_name', 'file_name', 'mime_type', 'file_size', 'file_url', 'uploaded_by_id', 'uploaded_by_name', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.document_name is string && data.document_name.size() >= 1 && data.document_name.size() <= 200 &&
+        data.file_name is string && data.file_name.size() >= 1 && data.file_name.size() <= 260 &&
+        data.mime_type is string && data.mime_type.size() >= 1 && data.mime_type.size() <= 120 &&
+        data.file_size is number && data.file_size >= 0 && data.file_size <= 1048576 &&
+        data.file_url is string && data.file_url.size() >= 10 && data.file_url.size() <= 960000 &&
+        data.uploaded_by_id is string && data.uploaded_by_id.size() >= 1 && data.uploaded_by_id.size() <= 128 &&
+        data.uploaded_by_name is string && data.uploaded_by_name.size() >= 1 && data.uploaded_by_name.size() <= 200 &&
+        data.created_at is string && data.created_at.size() >= 1 && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 64;
+    }
+
+    function isValidBankAccount(data) {
+      return data.keys().hasAll(['id', 'bank_name', 'account_holder_name', 'account_number', 'branch_name', 'logo_url', 'is_active', 'is_default', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'bank_name', 'account_holder_name', 'account_number', 'branch_name', 'logo_url', 'is_active', 'is_default', 'created_at', 'updated_at', 'updated_by']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.bank_name is string && data.bank_name.size() >= 1 && data.bank_name.size() <= 120 &&
+        data.account_holder_name is string && data.account_holder_name.size() >= 1 && data.account_holder_name.size() <= 200 &&
+        data.account_number is string && data.account_number.size() >= 1 && data.account_number.size() <= 64 &&
+        data.branch_name is string && data.branch_name.size() >= 1 && data.branch_name.size() <= 120 &&
+        data.logo_url is string && data.logo_url.size() >= 10 && data.logo_url.size() <= 900000 &&
+        data.is_active is bool &&
+        data.is_default is bool &&
+        data.created_at is string && data.created_at.size() >= 1 && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 64;
+    }
+
+    function isValidJobPayment(data) {
+      return data.keys().hasAll(['id', 'request_id', 'reference_no', 'employer_name', 'job_title', 'package_type', 'package_name', 'amount_lkr', 'receipt_url', 'receipt_file_name', 'receipt_mime_type', 'receipt_file_size', 'status', 'submitted_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.request_id is string && data.request_id.size() >= 1 && data.request_id.size() <= 128 &&
+        data.reference_no is string && data.reference_no.size() >= 1 && data.reference_no.size() <= 64 &&
+        data.employer_name is string && data.employer_name.size() >= 1 && data.employer_name.size() <= 200 &&
+        data.job_title is string && data.job_title.size() >= 1 && data.job_title.size() <= 200 &&
+        data.package_type is string && data.package_type in ['free_web', 'social_1000', 'featured_2400'] &&
+        data.package_name is string && data.package_name.size() >= 1 && data.package_name.size() <= 120 &&
+        data.amount_lkr is number && data.amount_lkr >= 0 &&
+        data.receipt_url is string && data.receipt_url.size() >= 10 && data.receipt_url.size() <= 940000 &&
+        data.receipt_file_name is string && data.receipt_file_name.size() >= 1 && data.receipt_file_name.size() <= 260 &&
+        data.receipt_mime_type is string && data.receipt_mime_type.size() >= 1 && data.receipt_mime_type.size() <= 120 &&
+        data.receipt_file_size is number && data.receipt_file_size >= 0 && data.receipt_file_size <= 5242880 &&
+        data.status is string && data.status in ['pending', 'paid', 'rejected'] &&
+        data.submitted_at is string && data.submitted_at.size() >= 1 && data.submitted_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 64;
+    }
+
+    function isValidCompanyContact(data) {
+      return data.keys().hasAll(['id', 'company_name', 'contact_number', 'vacancy_title', 'contact_source', 'assignment_status', 'date_added', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.company_name is string && data.company_name.size() >= 1 && data.company_name.size() <= 200 &&
+        data.contact_number is string && data.contact_number.size() >= 3 && data.contact_number.size() <= 64 &&
+        data.vacancy_title is string && data.vacancy_title.size() >= 1 && data.vacancy_title.size() <= 200 &&
+        data.contact_source is string && data.contact_source.size() >= 1 && data.contact_source.size() <= 120 &&
+        data.assignment_status is string && data.assignment_status in ['unassigned', 'assigned', 'called', 'follow_up', 'converted_paid_ad', 'not_interested'] &&
+        data.date_added is string && data.date_added.size() >= 1 && data.date_added.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 64;
+    }
+
+    function isValidAgentCallReport(data) {
+      return data.keys().hasAll(['id', 'contact_id', 'company_name', 'contact_number', 'vacancy_title', 'agent_id', 'agent_name', 'call_date_time', 'call_status', 'call_outcome', 'mandatory_q1_accepted_paid_ad', 'mandatory_q2_willing_to_publish_paid_ad', 'conversion_status', 'created_at', 'updated_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.contact_id is string && data.contact_id.size() >= 1 && data.contact_id.size() <= 128 &&
+        data.company_name is string && data.company_name.size() >= 1 && data.company_name.size() <= 200 &&
+        data.contact_number is string && data.contact_number.size() >= 3 && data.contact_number.size() <= 64 &&
+        data.vacancy_title is string && data.vacancy_title.size() >= 1 && data.vacancy_title.size() <= 200 &&
+        data.agent_id is string && data.agent_id.size() >= 1 && data.agent_id.size() <= 128 &&
+        data.agent_name is string && data.agent_name.size() >= 1 && data.agent_name.size() <= 200 &&
+        data.call_date_time is string && data.call_date_time.size() >= 1 && data.call_date_time.size() <= 64 &&
+        data.call_status is string && data.call_status in ['Completed', 'No Answer', 'Busy / Line Engaged', 'Invalid Number', 'Follow-up Scheduled'] &&
+        data.call_outcome is string && data.call_outcome.size() >= 1 && data.call_outcome.size() <= 120 &&
+        data.mandatory_q1_accepted_paid_ad is string && data.mandatory_q1_accepted_paid_ad in ['Yes', 'No', 'Interested / Pending Decision'] &&
+        data.mandatory_q2_willing_to_publish_paid_ad is string && data.mandatory_q2_willing_to_publish_paid_ad in ['Yes', 'No', 'Requested More Information', 'Follow-up Required'] &&
+        data.conversion_status is string && data.conversion_status in ['not_converted', 'pending_admin_verification', 'confirmed', 'rejected'] &&
+        data.created_at is string && data.created_at.size() >= 1 && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 64;
+    }
+
+    function isValidFinancialTransaction(data) {
+      return data.keys().hasAll(['id', 'user_id', 'user_name', 'user_role', 'type', 'amount_lkr', 'reason', 'created_by', 'created_at']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.user_id is string && data.user_id.size() >= 1 && data.user_id.size() <= 128 &&
+        data.user_name is string && data.user_name.size() >= 1 && data.user_name.size() <= 200 &&
+        data.user_role is string && data.user_role in ['referrer', 'call_agent'] &&
+        data.type is string && data.type in ['referrer_commission_credit', 'referrer_commission_reversal', 'agent_salary_credit', 'agent_balance_adjustment', 'withdrawal_locked', 'withdrawal_paid', 'withdrawal_rejected_unlocked'] &&
+        data.amount_lkr is number &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+        data.created_by is string && data.created_by.size() >= 1 && data.created_by.size() <= 120 &&
+        data.created_at is string && data.created_at.size() >= 1 && data.created_at.size() <= 64;
+    }
+
+    // ---- Public content ----
+    match /job_categories/{id} {
+      allow get, list: if true;
+      allow create, update: if can(['categories']) && isValidId(id) && isValidJobCategory(incoming());
+      allow delete: if can(['categories']);
+    }
+
+    match /locations/{id} {
+      allow get, list: if true;
+      allow write: if isSuper();
+    }
+
+    match /community_settings/{id} {
+      allow get: if true;
+      allow create, update: if can(['community']) && isValidCommunitySettings(incoming());
+    }
+
+    match /settings/{id} {
+      allow get: if id in ['public_config', 'referral_policy'] ||
+        (id == 'call_centre_policy' && isActiveUser()) || isSuper();
+      allow create, update: if isValidSiteSettings(incoming()) && (
+        isSuper() ||
+        (id == 'public_config' && can(['community'])) ||
+        (id == 'referral_policy' && can(['referrers', 'finance_withdrawals'])) ||
+        (id == 'call_centre_policy' && can(['call_centre', 'finance_withdrawals'])));
+    }
+
+    match /blog_posts/{id} {
+      allow get, list: if resource.data.status == 'published' || isAdmin();
+      allow create: if can(['blog']) && isValidId(id) && isValidBlogPost(incoming());
+      allow update: if (can(['blog']) && isValidBlogPost(incoming())) ||
+        (existing().status == 'published' && changed().hasOnly(['views_count']) && counterOk('views_count'));
+      allow delete: if can(['blog']);
+    }
+
+    match /bank_accounts/{id} {
+      allow get, list: if resource.data.is_active == true || isAdmin();
+      allow create, update: if can(['finance_withdrawals']) && isValidId(id) && isValidBankAccount(incoming());
+      allow delete: if can(['finance_withdrawals']);
+    }
+
+    // ---- Vacancies ----
+    function publicJobCounters() {
+      return existing().status == 'published' &&
+        changed().hasOnly(['views_count', 'unique_views_count', 'apply_clicks_count', 'unique_apply_clicks_count',
+                           'qr_scans_count', 'unique_qr_scans_count', 'referral_visits_count']) &&
+        counterOk('views_count') && counterOk('unique_views_count') &&
+        counterOk('apply_clicks_count') && counterOk('unique_apply_clicks_count') &&
+        counterOk('qr_scans_count') && counterOk('unique_qr_scans_count') && counterOk('referral_visits_count');
+    }
+    match /jobs/{id} {
+      allow get, list: if resource.data.status == 'published' || isAdmin() ||
+        (isReferrer() && resource.data.referred_by_id == request.auth.uid);
+      allow create: if isValidId(id) && isValidJob(incoming()) && (
+        can(['jobs', 'jobs.create', 'jobs.edit', 'requests']) ||
+        (isReferrer() &&
+         incoming().status == 'pending_approval' &&
+         incoming().referred_by_id == request.auth.uid &&
+         incoming().referrer_id == request.auth.uid &&
+         incoming().featured == false && incoming().is_verified == false &&
+         incoming().referral_status == 'pending' &&
+         incoming().get('referral_commission_lkr', 0) <= 500 &&
+         !incoming().keys().hasAny(['ad_type', 'ad_payment_status', 'commission_status', 'commission_amount_lkr', 'commission_tx_id'])));
+      allow update: if publicJobCounters() ||
+        (isValidJob(incoming()) &&
+         can(['jobs', 'jobs.create', 'jobs.edit', 'jobs.publish', 'jobs.verify', 'requests', 'referrers', 'finance_withdrawals', 'analytics']));
+      allow delete: if can(['jobs', 'jobs.delete']);
+    }
+
+    // ---- Employer submissions ----
+    // A visitor can open one submission only by its long random ID. Visitors can never list submissions.
+    function newRequestIsClean() {
+      return incoming().id.matches('^req_[0-9a-f]{32}$') &&
+        ((incoming().package_type == 'free_web' && incoming().package_price_lkr == 0 &&
+          incoming().status == 'pending_review' && incoming().payment_status == 'waived') ||
+         (incoming().package_type == 'social_1000' && incoming().package_price_lkr == 1000 &&
+          incoming().status == 'awaiting_payment' && incoming().payment_status == 'unpaid') ||
+         (incoming().package_type == 'featured_2400' && incoming().package_price_lkr == 2400 &&
+          incoming().status == 'awaiting_payment' && incoming().payment_status == 'unpaid')) &&
+        incoming().payment_reference == null &&
+        incoming().assigned_to_user_id == null &&
+        incoming().get('referral_commission_lkr', 0) <= 5000 &&
+        !incoming().keys().hasAny(['published_job_id', 'ad_type', 'ad_payment_status', 'commission_status', 'commission_amount_lkr', 'commission_tx_id']) &&
+        (incoming().referrer_id == null ||
+         get(/databases/$(database)/documents/referral_codes/$(incoming().referral_code)).data.referrer_id == incoming().referrer_id);
+    }
+    function upgradeOnly() {
+      return !(existing().payment_status in ['paid', 'pending_verification']) &&
+        !(existing().status in ['rejected', 'cancelled']) &&
+        changed().hasOnly(['package_type', 'package_name', 'package_price_lkr', 'has_poster', 'status', 'payment_status', 'payment_notes', 'updated_at']) &&
+        ((incoming().package_type == 'social_1000' && incoming().package_price_lkr == 1000) ||
+         (incoming().package_type == 'featured_2400' && incoming().package_price_lkr == 2400)) &&
+        (incoming().status == 'awaiting_payment' || (existing().status == 'completed' && incoming().status == 'completed')) &&
+        incoming().payment_status == 'unpaid' &&
+        incoming().payment_notes.size() <= 300;
+    }
+    function receiptOnly() {
+      return !(existing().payment_status in ['paid', 'pending_verification']) &&
+        changed().hasOnly(['payment_status', 'payment_reference', 'payment_notes', 'updated_at']) &&
+        incoming().payment_status == 'pending_verification' &&
+        incoming().payment_notes.size() <= 500 &&
+        get(/databases/$(database)/documents/job_payments/$(incoming().payment_reference)).data.request_id == existing().id;
+    }
+    match /ad_requests/{id} {
+      allow get: if isValidId(id);
+      allow list: if isAdmin() || (isReferrer() && resource.data.referrer_id == request.auth.uid);
+      allow create: if isValidId(id) && incoming().id == id && isValidAdRequest(incoming()) && newRequestIsClean();
+      allow update: if isValidAdRequest(incoming()) && (
+        can(['requests', 'referrers', 'finance_withdrawals', 'jobs', 'analytics']) || upgradeOnly() || receiptOnly());
+      allow delete: if can(['requests']);
+    }
+
+    // Maps a hash of (reference + phone or email) to a submission ID. Can be opened, never listed, by visitors.
+    match /request_lookup/{hash} {
+      allow get: if hash.matches('^[0-9a-f]{64}$');
+      allow list: if isAdmin();
+      allow create: if hash.matches('^[0-9a-f]{64}$') &&
+        incoming().keys().hasOnly(['request_id', 'created_at']) &&
+        incoming().request_id is string && incoming().created_at is string && incoming().created_at.size() <= 64 &&
+        (isAdmin() ||
+         (!exists(/databases/$(database)/documents/ad_requests/$(incoming().request_id)) &&
+          existsAfter(/databases/$(database)/documents/ad_requests/$(incoming().request_id))));
+      allow update, delete: if isSuper();
+    }
+
+    match /job_payments/{id} {
+      allow get: if isValidId(id);
+      allow list: if can(['finance_withdrawals', 'requests']);
+      allow create: if id.matches('^pay_[0-9a-f]{32}$') && incoming().id == id && isValidJobPayment(incoming()) &&
+        incoming().status == 'pending' && incoming().verified_at == null && incoming().verified_by == null &&
+        incoming().commission_credited == false &&
+        incoming().amount_lkr == get(/databases/$(database)/documents/ad_requests/$(incoming().request_id)).data.get('package_price_lkr', incoming().amount_lkr) &&
+        incoming().get('referrer_id', null) == get(/databases/$(database)/documents/ad_requests/$(incoming().request_id)).data.get('referrer_id', null) &&
+        incoming().reference_no == get(/databases/$(database)/documents/ad_requests/$(incoming().request_id)).data.reference_no;
+      allow update: if can(['finance_withdrawals']) && isValidJobPayment(incoming()) &&
+        incoming().request_id == existing().request_id && incoming().submitted_at == existing().submitted_at;
+    }
+
+    match /contact_messages/{id} {
+      allow create: if isValidId(id) && isValidContactMessage(incoming()) && incoming().status == 'unread';
+      allow get, list: if can(['messages', 'dashboard']);
+      allow update: if can(['messages']) && isValidContactMessage(incoming());
+      allow delete: if can(['messages']);
+    }
+
+    // ---- Analytics ----
+    match /analytics_events/{id} {
+      allow create: if isValidId(id) && incoming().id == id && isValidAnalyticsEvent(incoming()) &&
+        incoming().keys().size() <= 24 && incoming().get('path', '').size() <= 500;
+      allow get, list: if isAdmin();
+      allow delete: if isSuper();
+    }
+
+    match /qr_campaigns/{id} {
+      allow get, list: if resource.data.is_active == true || isAdmin();
+      allow create: if can(['analytics']) && isValidId(id) && isValidQrCampaign(incoming());
+      allow update: if (can(['analytics']) && isValidQrCampaign(incoming())) ||
+        (existing().is_active == true && changed().hasOnly(['total_scans', 'unique_scans']) &&
+         counterOk('total_scans') && counterOk('unique_scans'));
+      allow delete: if can(['analytics']);
+    }
+
+    // ---- Referrals ----
+    match /referral_codes/{code} {
+      allow get: if code.matches('^[A-Z0-9_\\-]{3,64}$');
+      allow list: if isAdmin();
+      allow create, update: if code.matches('^[A-Z0-9_\\-]{3,64}$') &&
+        incoming().keys().hasOnly(['code', 'link_id', 'referrer_id', 'referrer_name', 'campaign_name', 'is_active']) &&
+        incoming().code == code && incoming().is_active is bool &&
+        getAfter(/databases/$(database)/documents/referral_links/$(incoming().link_id)).data.referrer_id == incoming().referrer_id &&
+        (can(['referrers']) ||
+         (isReferrer() && incoming().referrer_id == request.auth.uid &&
+          (resource == null || existing().referrer_id == request.auth.uid)));
+      allow delete: if can(['referrers']);
+    }
+
+    match /referral_links/{id} {
+      allow get, list: if isAdmin() || (isReferrer() && resource.data.referrer_id == request.auth.uid);
+      allow create: if isValidId(id) && isValidReferralLink(incoming()) &&
+        (can(['referrers']) ||
+         (isReferrer() && incoming().referrer_id == request.auth.uid &&
+          incoming().total_clicks == 0 && incoming().unique_clicks == 0 &&
+          incoming().submissions_count == 0 && incoming().approved_count == 0));
+      allow update: if isValidReferralLink(incoming()) && incoming().created_at == existing().created_at &&
+        (can(['referrers', 'requests']) ||
+         (isReferrer() && existing().referrer_id == request.auth.uid && changed().hasOnly(['is_active', 'updated_at'])));
+      allow delete: if can(['referrers']);
+    }
+
+    match /referral_clicks/{id} {
+      allow create: if isValidId(id) && isValidReferralClick(incoming()) &&
+        get(/databases/$(database)/documents/referral_codes/$(incoming().referral_code)).data.referrer_id == incoming().referrer_id &&
+        get(/databases/$(database)/documents/referral_codes/$(incoming().referral_code)).data.link_id == incoming().referral_link_id;
+      allow get, list: if isAdmin() || (isReferrer() && resource.data.referrer_id == request.auth.uid);
+    }
+
+    // ---- Accounts ----
+    function bankFieldsOnly() {
+      return changed().hasOnly(['bank_name', 'branch_name', 'account_holder', 'account_number', 'bank_branch',
+                                'bank_account_name', 'bank_account_no', 'phone', 'last_login', 'updated_at',
+                                'password', 'password_plain', 'totp_secret', 'totp_enabled']);
+    }
+    function isPlainAccount(data, role, portal) {
+      return data.role == role && data.get('portal_access', portal) == portal &&
+        data.get('permissions', []).size() == 0;
+    }
+    function isManagedAccount(data) {
+      return isPlainAccount(data, 'referrer', 'referrer') || isPlainAccount(data, 'call_agent', 'staff001');
+    }
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && incoming().id == uid && isValidAdminUser(incoming()) && noStoredCredentials(incoming()) && (
+        isSuper() ||
+        (can(['referrers', 'users']) && isPlainAccount(incoming(), 'referrer', 'referrer')) ||
+        (can(['call_centre']) && isPlainAccount(incoming(), 'call_agent', 'staff001')) ||
+        (isSignedIn() && request.auth.uid == uid &&
+         isPlainAccount(incoming(), 'referrer', 'referrer') &&
+         incoming().email == request.auth.token.email &&
+         incoming().is_active == true &&
+         incoming().get('total_referrals_approved', 0) == 0 &&
+         incoming().get('total_earned_lkr', 0) == 0 && incoming().get('total_paid_lkr', 0) == 0 &&
+         !incoming().keys().hasAny(['approved_earnings_lkr', 'eligibility_status', 'eligibility_confirmed_by_admin', 'agent_code'])));
+      allow update: if isValidAdminUser(incoming()) && noStoredCredentials(incoming()) && (
+        isSuper() ||
+        (can(['referrers', 'users', 'call_centre', 'finance_withdrawals']) &&
+         isManagedAccount(existing()) && isManagedAccount(incoming()) && incoming().role == existing().role) ||
+        (isActiveUser() && request.auth.uid == uid && bankFieldsOnly()));
+      allow delete: if (isSuper() && request.auth.uid != uid) ||
+        (can(['call_centre']) && resource.data.role == 'call_agent');
+    }
+
+    match /custom_roles/{id} {
+      allow get, list: if isActiveUser();
+      allow create, update: if isSuper() && isValidId(id) && isValidCustomRole(incoming());
+      allow delete: if isSuper();
+    }
+
+    match /activity_logs/{id} {
+      allow create: if isActiveUser() && isValidId(id) && isValidActivityLog(incoming()) &&
+        incoming().user_id == request.auth.uid;
+      allow get, list: if can(['activity', 'dashboard']);
+    }
+
+    // ---- Money ----
+    match /referrer_payouts/{id} {
+      allow get, list: if isAdmin() || (isActiveUser() && resource.data.referrer_id == request.auth.uid);
+      allow create: if isValidId(id) && isValidReferrerPayout(incoming()) &&
+        (isReferrer() || isAgent()) &&
+        incoming().referrer_id == request.auth.uid && incoming().user_id == request.auth.uid &&
+        incoming().user_role == me().role &&
+        incoming().status == 'pending' && incoming().balance_locked == true &&
+        incoming().payment_reference == null && incoming().receipt_url == null &&
+        incoming().processed_at == null && incoming().processed_by == null &&
+        (isReferrer() || me().get('eligibility_confirmed_by_admin', false) == true);
+      allow update: if can(['finance_withdrawals']) && isValidReferrerPayout(incoming());
+    }
+
+    match /financial_transactions/{id} {
+      allow get, list: if can(['finance_withdrawals', 'referrers', 'call_centre']) ||
+        (isActiveUser() && resource.data.user_id == request.auth.uid);
+      allow create: if isValidId(id) && isValidFinancialTransaction(incoming()) &&
+        (can(['finance_withdrawals', 'referrers', 'call_centre', 'requests', 'jobs']) ||
+         ((isReferrer() || isAgent()) && incoming().user_id == request.auth.uid &&
+          incoming().type == 'withdrawal_locked' && incoming().amount_lkr < 0));
+    }
+
+    // ---- Call centre ----
+    match /company_contacts/{id} {
+      allow get, list: if isAdmin() || (isAgent() && resource.data.assigned_agent_id == request.auth.uid);
+      allow create: if can(['call_centre']) && isValidId(id) && isValidCompanyContact(incoming());
+      allow update: if isValidCompanyContact(incoming()) && (
+        can(['call_centre']) ||
+        (isAgent() && existing().assigned_agent_id == request.auth.uid &&
+         changed().hasOnly(['assignment_status', 'latest_call_status', 'latest_call_outcome', 'latest_q1_answer', 'latest_q2_answer', 'updated_at']) &&
+         (incoming().assignment_status != 'converted_paid_ad' || existing().get('conversion_confirmed_by_admin', false) == true)));
+      allow delete: if can(['call_centre']);
+    }
+
+    match /agent_call_reports/{id} {
+      allow get, list: if isAdmin() || (isAgent() && resource.data.agent_id == request.auth.uid);
+      allow create: if isAgent() && isValidId(id) && isValidAgentCallReport(incoming()) &&
+        incoming().agent_id == request.auth.uid &&
+        incoming().conversion_status in ['not_converted', 'pending_admin_verification'] &&
+        incoming().confirmed_by_admin == null && incoming().confirmed_at == null &&
+        get(/databases/$(database)/documents/company_contacts/$(incoming().contact_id)).data.assigned_agent_id == request.auth.uid;
+      allow update: if can(['call_centre']) && isValidAgentCallReport(incoming());
+    }
+
+    // ---- Super Admin only ----
+    match /legal_documents/{id} {
+      allow get, list, delete: if isSuper();
+      allow create, update: if isSuper() && isValidId(id) && isValidLegalDocument(incoming());
+    }
+
+    match /healthcheck/{id} {
+      allow read, write: if isSuper();
+    }
+  }
+}
