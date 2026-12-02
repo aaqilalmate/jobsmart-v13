@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/*
+  Jobsmart.lk design system — "Scroll story"
+  Cool white ground, navy ink, king-coconut orange accent, leaf green for live/WhatsApp.
+  The existing pages use Tailwind's `blue-*` as the brand accent and `slate-*` as neutrals,
+  so both scales are remapped here: every page (admin included) picks up the new palette.
+*/
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  /* brand accent (was blue) → king-coconut orange */
+  --color-blue-50: #fff5ec;
+  --color-blue-100: #ffe7d1;
+  --color-blue-200: #ffcca1;
+  --color-blue-300: #ffab6b;
+  --color-blue-400: #fa8f3c;
+  --color-blue-500: #f07f1f;
+  --color-blue-600: #d96a10;
+  --color-blue-700: #b9560c;
+  --color-blue-800: #93440e;
+  --color-blue-900: #773910;
+  --color-blue-950: #401b05;
+
+  /* neutrals (was slate) → navy-tinted */
+  --color-slate-50: #f2f5fb;
+  --color-slate-100: #e6ecf6;
+  --color-slate-200: #d3dceb;
+  --color-slate-300: #b3c0d7;
+  --color-slate-400: #8595b3;
+  --color-slate-500: #5a6884;
+  --color-slate-600: #435170;
+  --color-slate-700: #2f3c5a;
+  --color-slate-800: #1c2a4a;
+  --color-slate-900: #0a1a3a;
+  --color-slate-950: #060f24;
+
+  /* named tokens for new components */
+  --color-ink: #0a1a3a;
+  --color-ground: #f2f5fb;
+  --color-coconut: #f07f1f;
+  --color-coconut-soft: #ffe7d1;
+  --color-leaf: #1e9e63;
+
+  --animate-marquee: marquee 38s linear infinite;
+  --animate-bob: bob 6s ease-in-out infinite;
+  --animate-ping-soft: ping-soft 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes ping-soft {
+  0% { box-shadow: 0 0 0 0 rgb(30 158 99 / 0.55); }
+  70% { box-shadow: 0 0 0 10px rgb(30 158 99 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(30 158 99 / 0); }
+}
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes cue {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  h3 { letter-spacing: -0.01em; }
+  ::selection { background: var(--color-coconut); color: #fff; }
+  :focus-visible { outline: 2px solid var(--color-coconut); outline-offset: 2px; }
+}
+
+@layer components {
+  /* hard offset shadow used on cards and inputs in the C style */
+  .shadow-hard { box-shadow: 6px 6px 0 var(--color-ink); }
+  .shadow-hard-orange { box-shadow: 6px 6px 0 var(--color-coconut); }
+  .live-dot { width: .5rem; height: .5rem; border-radius: 9999px; background: var(--color-leaf); animation: var(--animate-ping-soft); }
+  .scroll-cue { width: 22px; height: 34px; border: 2px solid currentColor; border-radius: 12px; position: relative; }
+  .scroll-cue::after { content: ""; position: absolute; left: 50%; top: 6px; width: 4px; height: 7px; margin-left: -2px; border-radius: 2px; background: var(--color-coconut); animation: cue 1.6s infinite; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+/* Inner pages (advertise, track, about, contact, interview prep, blog): headings rise in on load,
+   and cards and sections ease up as they scroll into view. Browsers without scroll timelines just show them. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes scroll-rise {
+  from { opacity: 0.35; transform: translateY(28px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+[data-autoreveal]:not(:has([data-kit])) h1 { animation: rise-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+[data-autoreveal]:not(:has([data-kit])) h1 + p { animation: rise-in 0.8s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@supports (animation-timeline: view()) {
+  [data-autoreveal]:not(:has([data-kit-noscroll])) :is(section, .rounded-2xl, .rounded-3xl, .rounded-\[22px\]):not(:has(:is(section, .rounded-2xl, .rounded-3xl, .rounded-\[22px\]))) {
+    animation: scroll-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+/* Public-site form fields: coconut focus ring, smooth border change */
+main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):focus {
+  border-color: var(--color-coconut);
+  box-shadow: 0 0 0 4px rgb(240 127 31 / 0.18);
+  outline: none;
+}
+main :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--color-coconut); }
+
+/* Long-form reading (blog posts, legal pages) */
+.prose-read { max-width: 70ch; font-size: 1.0625rem; line-height: 1.8; color: var(--color-slate-700); }
+.prose-read :is(h2, h3) { color: var(--color-ink); line-height: 1.25; margin: 2em 0 0.6em; }
+.prose-read h2 { font-size: 1.6rem; }
+.prose-read h3 { font-size: 1.25rem; font-weight: 700; }
+.prose-read p { margin: 0 0 1.15em; }
+.prose-read :is(ul, ol) { margin: 0 0 1.2em; padding-left: 1.3em; }
+.prose-read ul { list-style: disc; }
+.prose-read ol { list-style: decimal; }
+.prose-read li { margin: 0.35em 0; }
+.prose-read li::marker { color: var(--color-coconut); }
+.prose-read a { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-coconut); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.prose-read blockquote { border-left: 3px solid var(--color-coconut); padding: 0.2em 0 0.2em 1em; color: var(--color-slate-600); font-style: italic; margin: 1.5em 0; }
+.prose-read img { border-radius: 18px; margin: 1.5em 0; }
+.prose-read strong { color: var(--color-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
